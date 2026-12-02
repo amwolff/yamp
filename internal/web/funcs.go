@@ -68,6 +68,17 @@ func formatBytes(n int64) string {
 	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
+// formatBitrate formats kbit/s for people choosing a version to stream.
+func formatBitrate(kbps int64) string {
+	switch tenths := (kbps + 50) / 100; {
+	case tenths >= 100:
+		return fmt.Sprintf("%d Mb/s", (kbps+500)/1000)
+	case tenths >= 10:
+		return fmt.Sprintf("%d.%d Mb/s", tenths/10, tenths%10)
+	}
+	return fmt.Sprintf("%d kb/s", kbps)
+}
+
 func ago(t int64) string {
 	if t == 0 {
 		return "never"

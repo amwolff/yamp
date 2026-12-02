@@ -490,6 +490,50 @@ func TestUnplayableFormPreselectsH264(t *testing.T) {
 	}
 }
 
+func TestWatchSourcesForQualityPicker(t *testing.T) {
+	ts := newTestServer(t)
+	ts.setup(t)
+	m := ts.addMedia(t, 1, "Movie") // 1280×720, 1000 B, 120 s
+	ctx := context.Background()
+	profiles, err := ts.st.ListProfiles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mobile db.Profile
+	for _, p := range profiles {
+		if p.Name == "Mobile 720p" {
+			mobile = p
+		}
+	}
+	if _, err = ts.st.InsertRendition(ctx, db.InsertRenditionParams{
+		MediaID: m.ID, ProfileID: mobile.ID, ParamsHash: mobile.ParamsHash, Path: filepath.Join(ts.lib, "r.mp4"),
+		Size: 36_000_000, Mime: "video/mp4", Codecs: "avc1.64001E, mp4a.40.2", Width: 854, Height: 480, CreatedAt: 1,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, body := ts.do(t, "GET", "/v/"+m.Pid, nil)
+	for _, want := range []string{
+		`data-label="Original · 720p" data-kbps="0"`,                  // 1000 B in 120 s: no bitrate
+		`data-label="Mobile 720p · 480p · 2.4 Mb/s" data-kbps="2400"`, // 36 MB in 120 s
+		`<select id="quality"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the watch page lacks %s", want)
+		}
+	}
+}
+
+func TestFormatBitrate(t *testing.T) {
+	for kbps, want := range map[int64]string{
+		128: "128 kb/s", 949: "949 kb/s", 950: "1.0 Mb/s", 2400: "2.4 Mb/s",
+		9949: "9.9 Mb/s", 9950: "10 Mb/s", 45_300: "45 Mb/s",
+	} {
+		if got := formatBitrate(kbps); got != want {
+			t.Errorf("formatBitrate(%d) = %q, want %q", kbps, got, want)
+		}
+	}
+}
+
 // between returns the part of s from start up to the next end.
 func between(t *testing.T, s, start, end string) string {
 	t.Helper()

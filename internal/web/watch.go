@@ -21,6 +21,24 @@ type source struct {
 	URL   string
 	Type  string
 	Label string
+	// Kbps is the average bitrate, or 0 when unknown.
+	Kbps int64
+}
+
+// newSource describes a playable version for the quality picker: its name,
+// resolution and average bitrate.
+func newSource(url, typ, name string, width, height, size, durationMs int64) source {
+	src := source{URL: url, Type: typ, Label: name}
+	if durationMs > 0 {
+		src.Kbps = size * 8 / durationMs // bits per millisecond are kbit/s
+	}
+	if res := resolutionLabel(width, height); res != "" {
+		src.Label += " · " + res
+	}
+	if src.Kbps > 0 {
+		src.Label += " · " + formatBitrate(src.Kbps)
+	}
+	return src
 }
 
 type watchData struct {
@@ -104,20 +122,16 @@ func (s *Server) handleWatch(w http.ResponseWriter, r *http.Request) {
 		if m.Playability == string(probe.Conditional) {
 			label = "Original (" + m.VideoCodec + ")"
 		}
-		d.Sources = append(d.Sources, source{
-			URL: "/media/" + m.Pid + "/original", Type: probe.TypeAttr(m.Mime, m.Codecs), Label: label,
-		})
+		d.Sources = append(d.Sources, newSource("/media/"+m.Pid+"/original", probe.TypeAttr(m.Mime, m.Codecs),
+			label, m.Width, m.Height, m.Size, m.DurationMs))
 	}
 	for _, rd := range d.Renditions {
 		label := rd.ProfileName
 		if rd.Stale {
 			label += " (stale)"
 		}
-		d.Sources = append(d.Sources, source{
-			URL:   fmt.Sprintf("/media/%s/r/%d", m.Pid, rd.ID),
-			Type:  probe.TypeAttr(rd.Mime, rd.Codecs),
-			Label: label,
-		})
+		d.Sources = append(d.Sources, newSource(fmt.Sprintf("/media/%s/r/%d", m.Pid, rd.ID), probe.TypeAttr(rd.Mime, rd.Codecs),
+			label, rd.Width, rd.Height, rd.Size, m.DurationMs))
 	}
 	if d.Subtitles, err = s.Store.ListSubtitles(ctx, m.ID); err != nil {
 		s.serverError(w, r, err)

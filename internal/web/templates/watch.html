@@ -4,7 +4,7 @@
     <video id="player" controls playsinline preload="metadata"
            data-pid="{{.Media.Pid}}" data-resume="{{.ResumeMs}}" data-duration="{{.Media.DurationMs}}"
            {{if .Media.HasThumb}}poster="/thumb/{{.Media.Pid}}"{{end}}>
-      {{range .Sources}}<source src="{{.URL}}" type="{{.Type}}" data-label="{{.Label}}">
+      {{range .Sources}}<source src="{{.URL}}" type="{{.Type}}" data-label="{{.Label}}" data-kbps="{{.Kbps}}">
       {{end}}{{range .Subtitles}}<track kind="subtitles" src="/media/{{$.Data.Media.Pid}}/subs/{{.ID}}.vtt" label="{{.Label}}"{{with .Lang}} srclang="{{.}}"{{end}}>
       {{end}}
     </video>
@@ -25,6 +25,8 @@
       {{with resolution .Media.Width .Media.Height}}<span>{{.}}</span>{{end}}
       <span>{{.Views}} {{if eq .Views 1}}view{{else}}views{{end}}</span>
       <span id="source-label" class="muted"></span>
+      <label class="sr-only" for="quality">Version</label>
+      <select id="quality" class="quality" title="A lower bitrate plays better on a slow connection." hidden></select>
       <code class="pid-chip" title="Public ID">{{.Media.Pid}}</code>
     </div>
 
